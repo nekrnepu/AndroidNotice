@@ -146,7 +146,7 @@ class ChaoxingClient(
         private const val URL_EXAMLIST = "https://mooc1-api.chaoxing.com/exam-ans/exam/test/examcode/examlist"
         private const val USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) " +
             "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/118.0.0.0 Safari/537.36"
-        private const val MAX_PARALLEL_REQUESTS = 1
+        private const val MAX_PARALLEL_REQUESTS = 2
         /* Conservative engineering choice, not an official Chaoxing rate limit. */
         private const val REQUEST_GAP_MS = 900L
 

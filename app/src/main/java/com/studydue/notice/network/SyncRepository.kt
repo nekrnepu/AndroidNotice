@@ -11,6 +11,7 @@ import com.studydue.notice.data.stableTaskId
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneId
+import java.util.concurrent.ConcurrentHashMap
 
 class SyncRepository(context: Context) {
     private val appContext = context.applicationContext
@@ -30,7 +31,7 @@ class SyncRepository(context: Context) {
                 "，正在安全获取作业与考试…"
         )
         val today = LocalDate.now(CHINA_ZONE)
-        val detailCache = mutableMapOf<String, ParsedWorkDetail>()
+        val detailCache = ConcurrentHashMap<String, ParsedWorkDetail>()
         val tasks = mutableListOf<TaskItem>()
         val successfulSources = mutableSetOf<String>()
         val failures = mutableListOf<String>()
@@ -39,9 +40,15 @@ class SyncRepository(context: Context) {
         tasks += examResult.tasks
         examResult.failure?.let(failures::add)
 
-        courses.forEachIndexed { index, course ->
-            if (circuitBreaker.isStopped) return@forEachIndexed
-            val result = loadCourse(course, today, detailCache)
+        // Keep the conservative request-start interval, but overlap at most two responses.
+        val outcomes = mapOrderedParallel(courses, parallelism = COURSE_PARALLELISM) { course ->
+            if (circuitBreaker.isStopped) {
+                CourseOutcome(course = course, succeeded = false)
+            } else {
+                loadCourse(course, today, detailCache)
+            }
+        }
+        outcomes.forEachIndexed { index, result ->
             tasks += result.tasks
             if (result.succeeded) successfulSources += result.course.sourceKey
             result.failure?.let(failures::add)
@@ -172,6 +179,7 @@ class SyncRepository(context: Context) {
     companion object {
         private val lock = Any()
         private val CHINA_ZONE: ZoneId = ZoneId.of("Asia/Shanghai")
+        private const val COURSE_PARALLELISM = 2
         private const val VERIFICATION_WARNING =
             "学习通要求人机验证，已停止本次同步；成功读取的内容及未更新课程的原有待办均已保留。" +
                 "请在学习通官方页面完成验证后再同步。"
