@@ -178,6 +178,7 @@ class TaskStore(context: Context) {
         put("url", item.url)
         put("sourceKey", item.sourceKey)
         put("completed", item.completed)
+        put("details", item.details)
     }
 
     private fun itemFromJson(json: JSONObject): TaskItem? = runCatching {
@@ -191,7 +192,8 @@ class TaskStore(context: Context) {
             startTime = if (json.isNull("startTime")) null else json.getLong("startTime"),
             url = json.optString("url"),
             sourceKey = json.optString("sourceKey"),
-            completed = json.optBoolean("completed")
+            completed = json.optBoolean("completed"),
+            details = json.optString("details")
         )
     }.getOrNull()
 

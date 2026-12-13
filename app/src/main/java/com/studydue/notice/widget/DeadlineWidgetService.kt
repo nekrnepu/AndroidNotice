@@ -40,6 +40,7 @@ private class Factory(private val context: Context) : RemoteViewsService.RemoteV
                     TaskKind.EXAM -> "考试"
                     TaskKind.HOMEWORK -> "作业"
                     TaskKind.MANUAL -> "待办"
+                    TaskKind.SCHEDULE -> "日程"
                 }
             )
             setTextViewText(R.id.widget_item_course, task.course.ifBlank { "其他事项" })

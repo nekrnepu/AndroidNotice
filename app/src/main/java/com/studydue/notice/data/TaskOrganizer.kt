@@ -40,19 +40,22 @@ object TaskOrganizer {
         { it.id }
     )
 
+    fun majorKind(task: TaskItem): TaskKind =
+        if (task.sourceKey == "manual" || task.kind == TaskKind.MANUAL) TaskKind.MANUAL else task.kind
+
     fun organize(
         tasks: List<TaskItem>,
         filter: TaskKind?,
         mode: TaskLayoutMode
     ): List<TaskListRow> {
-        val filtered = tasks.filter { filter == null || it.kind == filter }
+        val filtered = tasks.filter { filter == null || majorKind(it) == filter }
         if (mode == TaskLayoutMode.TIMELINE) {
             return filtered.sortedWith(taskOrder).map { TaskListRow.TaskEntry(it, showContext = true) }
         }
 
         val kindOrder = listOf(TaskKind.HOMEWORK, TaskKind.EXAM, TaskKind.MANUAL)
         return kindOrder.flatMap { kind ->
-            val kindTasks = filtered.filter { it.kind == kind }
+            val kindTasks = filtered.filter { majorKind(it) == kind }
             if (kindTasks.isEmpty()) return@flatMap emptyList()
 
             val courseGroups = kindTasks.groupBy { it.course.ifBlank { "其他事项" } }

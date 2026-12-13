@@ -121,7 +121,7 @@ class MainActivity : AppCompatActivity() {
         val now = System.currentTimeMillis()
         val tasks = store.active(now)
         val rows = TaskOrganizer.organize(tasks, filter, store.layoutMode)
-        val shownCount = tasks.count { filter == null || it.kind == filter }
+        val shownCount = tasks.count { filter == null || TaskOrganizer.majorKind(it) == filter }
         adapter.submitList(rows)
         binding.summaryCount.text = tasks.size.toString()
         val next = tasks.filter { it.deadline != null && it.deadline >= now }.minByOrNull { it.deadline!! }
@@ -199,17 +199,19 @@ class MainActivity : AppCompatActivity() {
             TaskKind.HOMEWORK -> "作业"
             TaskKind.EXAM -> "考试"
             TaskKind.MANUAL -> "个人待办"
+            TaskKind.SCHEDULE -> "日程"
         }
         val message = buildString {
             append("${task.course}\n$kind · ${task.status.ifEmpty { "待完成" }}\n")
             append(DeadlineText.format(task.deadline, System.currentTimeMillis()))
-            append("\n\n本应用仅提供截止提醒，请前往学习通官方应用或网页处理。")
+            if (task.details.isNotBlank()) append("\n\n${task.details}")
+            if (task.sourceKey != "manual") append("\n\n本应用仅提供截止提醒，请前往学习通官方应用或网页处理。")
         }
         val dialog = MaterialAlertDialogBuilder(this)
             .setTitle(task.title)
             .setMessage(message)
             .setPositiveButton("知道了", null)
-        if (task.kind == TaskKind.MANUAL) {
+        if (task.sourceKey == "manual" || task.kind == TaskKind.MANUAL) {
             dialog.setNegativeButton("删除") { _, _ -> store.remove(task.id) }
         }
         dialog.show()

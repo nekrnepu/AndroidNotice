@@ -3,7 +3,7 @@ package com.studydue.notice.data
 import java.security.MessageDigest
 
 enum class TaskKind {
-    HOMEWORK, EXAM, MANUAL
+    HOMEWORK, EXAM, MANUAL, SCHEDULE
 }
 
 data class Course(
@@ -26,7 +26,8 @@ data class TaskItem(
     val startTime: Long? = null,
     val url: String = "",
     val sourceKey: String = "",
-    val completed: Boolean = false
+    val completed: Boolean = false,
+    val details: String = ""
 )
 
 data class WorkEntry(

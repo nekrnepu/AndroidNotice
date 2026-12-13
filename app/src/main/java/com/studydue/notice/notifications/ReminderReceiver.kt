@@ -20,7 +20,12 @@ class ReminderReceiver : BroadcastReceiver() {
         val task = store.get(id)?.takeIf { !it.completed } ?: return
         if (task.sourceKey in store.excludedCourseKeys) return
         val offset = intent.getLongExtra(ReminderScheduler.EXTRA_OFFSET, 0L)
-        val kind = if (task.kind == TaskKind.EXAM) "考试" else "作业"
+        val kind = when (task.kind) {
+            TaskKind.HOMEWORK -> "作业"
+            TaskKind.EXAM -> "考试"
+            TaskKind.SCHEDULE -> "日程"
+            TaskKind.MANUAL -> "待办"
+        }
         val title = when (offset) {
             0L -> "${kind}已到截止时间"
             120L -> "${kind}还有 2 小时截止"
@@ -34,11 +39,15 @@ class ReminderReceiver : BroadcastReceiver() {
             open,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
+        val content = buildString {
+            append("${task.course} · ${task.title}")
+            if (task.details.isNotBlank()) append("\n${task.details}")
+        }
         val notification = NotificationCompat.Builder(context, ReminderScheduler.CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(title)
-            .setContentText("${task.course} · ${task.title}")
-            .setStyle(NotificationCompat.BigTextStyle().bigText("${task.course}\n${task.title}"))
+            .setContentText(content)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(content))
             .setContentIntent(pending)
             .setAutoCancel(true)
             .setCategory(NotificationCompat.CATEGORY_REMINDER)

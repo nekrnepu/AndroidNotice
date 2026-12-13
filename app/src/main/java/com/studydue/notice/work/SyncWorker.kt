@@ -37,8 +37,9 @@ class SyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
             store.recordSync(false, error.message ?: "学习通暂时无法访问，请稍后重试")
             Result.failure()
         } catch (error: IOException) {
-            store.recordSync(false, "网络连接失败，将稍后重试")
-            if (runAttemptCount < 3) Result.retry() else Result.failure()
+            SyncScheduler.retryWhenOnline(applicationContext)
+            store.recordSync(false, "网络连接失败，将在网络恢复后自动重试")
+            Result.failure()
         } catch (error: Exception) {
             store.recordSync(false, error.message?.take(90) ?: "同步失败")
             Result.failure()

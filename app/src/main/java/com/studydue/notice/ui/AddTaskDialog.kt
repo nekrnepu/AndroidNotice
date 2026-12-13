@@ -29,6 +29,10 @@ object AddTaskDialog {
             binding.timeButton.text = timeFormat.format(calendar.time)
         }
         updateButtons()
+        binding.kindSchedule.setOnCheckedChangeListener { _, checked ->
+            binding.courseLayout.hint = if (checked) "分类（可选，默认个人日程）" else "课程或分类"
+            if (checked) binding.courseLayout.error = null
+        }
         binding.dateButton.setOnClickListener {
             DatePickerDialog(activity, { _, year, month, day ->
                 calendar.set(year, month, day)
@@ -51,11 +55,17 @@ object AddTaskDialog {
         dialog.setOnShowListener {
             dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener {
                 val title = binding.titleInput.text?.toString()?.trim().orEmpty()
+                val kind = when {
+                    binding.kindExam.isChecked -> TaskKind.EXAM
+                    binding.kindSchedule.isChecked -> TaskKind.SCHEDULE
+                    else -> TaskKind.HOMEWORK
+                }
                 val course = binding.courseInput.text?.toString()?.trim().orEmpty()
+                    .ifEmpty { if (kind == TaskKind.SCHEDULE) "个人日程" else "" }
+                val details = binding.detailsInput.text?.toString()?.trim().orEmpty()
                 binding.titleLayout.error = if (title.isEmpty()) "请输入事项名称" else null
                 binding.courseLayout.error = if (course.isEmpty()) "请输入课程或分类" else null
                 if (title.isEmpty() || course.isEmpty()) return@setOnClickListener
-                val kind = if (binding.kindExam.isChecked) TaskKind.EXAM else TaskKind.HOMEWORK
                 TaskStore(activity).upsertManual(
                     TaskItem(
                         id = stableTaskId("MANUAL", System.currentTimeMillis().toString(), title),
@@ -64,7 +74,8 @@ object AddTaskDialog {
                         title = title,
                         status = "手动添加",
                         deadline = calendar.timeInMillis,
-                        sourceKey = "manual"
+                        sourceKey = "manual",
+                        details = details
                     )
                 )
                 dialog.dismiss()

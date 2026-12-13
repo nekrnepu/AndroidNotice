@@ -68,6 +68,40 @@ class TaskOrganizerTest {
         assertEquals(TaskKind.MANUAL, rows.filterIsInstance<TaskListRow.KindHeader>().last().kind)
     }
 
+    @Test
+    fun scheduleKeepsItsOwnLabelInsidePersonalTasks() {
+        val schedule = task("schedule", TaskKind.SCHEDULE, "个人日程", 150)
+            .copy(sourceKey = "manual", details = "图书馆三层")
+        val rows = TaskOrganizer.organize(tasks + schedule, null, TaskLayoutMode.COURSE)
+        val personalHeader = rows.filterIsInstance<TaskListRow.KindHeader>().last()
+        assertEquals(TaskKind.MANUAL, personalHeader.kind)
+        val entry = rows.filterIsInstance<TaskListRow.TaskEntry>().single { it.task.id == "schedule" }
+        assertEquals(TaskKind.SCHEDULE, entry.task.kind)
+        assertEquals("图书馆三层", entry.task.details)
+        assertEquals(TaskKind.MANUAL, TaskOrganizer.majorKind(entry.task))
+    }
+
+    @Test
+    fun personalFilterIncludesPreviouslyAddedHomeworkAndExams() {
+        val manualHomework = task("custom-homework", TaskKind.HOMEWORK, "个人", 150)
+            .copy(sourceKey = "manual")
+        val manualExam = task("custom-exam", TaskKind.EXAM, "个人", 350)
+            .copy(sourceKey = "manual")
+        val personalTasks = listOf(manualHomework, manualExam)
+
+        val courseRows = TaskOrganizer.organize(tasks + personalTasks, TaskKind.MANUAL, TaskLayoutMode.COURSE)
+        assertEquals(
+            personalTasks.map { it.id },
+            courseRows.filterIsInstance<TaskListRow.TaskEntry>().map { it.task.id }
+        )
+        val timelineRows = TaskOrganizer.organize(tasks + personalTasks, TaskKind.MANUAL, TaskLayoutMode.TIMELINE)
+        assertEquals(
+            personalTasks.map { it.id },
+            timelineRows.filterIsInstance<TaskListRow.TaskEntry>().map { it.task.id }
+        )
+        assertEquals(emptyList<TaskListRow>(), TaskOrganizer.organize(personalTasks, TaskKind.HOMEWORK, TaskLayoutMode.COURSE))
+    }
+
     private fun task(id: String, kind: TaskKind, course: String, deadline: Long?) = TaskItem(
         id = id,
         kind = kind,

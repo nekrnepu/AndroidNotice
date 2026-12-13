@@ -51,7 +51,7 @@ class TaskAdapter(
             kindBinding.kindTitle.text = when (row.kind) {
                 TaskKind.HOMEWORK -> "作业"
                 TaskKind.EXAM -> "考试"
-                TaskKind.MANUAL -> "个人待办"
+                TaskKind.MANUAL, TaskKind.SCHEDULE -> "个人待办"
             }
             kindBinding.kindCount.text = "${row.count} 项"
             kindBinding.kindAccent.setBackgroundResource(
@@ -85,6 +85,7 @@ class TaskAdapter(
                 TaskKind.EXAM -> "考试"
                 TaskKind.HOMEWORK -> "作业"
                 TaskKind.MANUAL -> "待办"
+                TaskKind.SCHEDULE -> "日程"
             }
             taskBinding.taskKind.setBackgroundResource(
                 if (task.kind == TaskKind.EXAM) R.drawable.bg_badge_exam else R.drawable.bg_badge_homework
