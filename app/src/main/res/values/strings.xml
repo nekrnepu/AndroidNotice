@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">学业提醒</string>
+    <string name="widget_description">横向紧凑学业提醒，查看最近截止的作业与考试</string>
+    <string name="login">登录学习通</string>
+    <string name="sync">同步</string>
+    <string name="settings">提醒设置</string>
+    <string name="help">使用与隐私</string>
+    <string name="logout">退出学习通登录</string>
+    <string name="add_task">添加截止事项</string>
+</resources>

@@ -1,0 +1,12 @@
+.gradle/
+.toolchain/
+.android-build/
+.idea/
+local.properties
+**/build/
+*.iml
+.DS_Store
+reference/
+*.zip
+*.apk
+.kotlin/
