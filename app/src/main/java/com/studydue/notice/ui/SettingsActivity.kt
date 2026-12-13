@@ -1,10 +1,16 @@
 package com.studydue.notice.ui
 
 import android.content.Intent
+import android.media.RingtoneManager
+import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
 import androidx.lifecycle.lifecycleScope
+import com.google.android.material.snackbar.Snackbar
 import com.studydue.notice.R
 import com.studydue.notice.data.TaskStore
 import com.studydue.notice.databinding.ActivitySettingsBinding
@@ -46,6 +52,21 @@ class SettingsActivity : AppCompatActivity() {
             SyncScheduler.schedule(this)
         }
         binding.updateButton.setOnClickListener { checkForUpdate() }
+        binding.exactAlarmButton.setOnClickListener {
+            if (!ReminderScheduler.canScheduleExact(this) && Build.VERSION.SDK_INT >= 31) {
+                runCatching {
+                    startActivity(
+                        Intent(
+                            Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,
+                            Uri.parse("package:$packageName")
+                        )
+                    )
+                }
+            } else {
+                ReminderScheduler.rescheduleAll(this)
+                Snackbar.make(binding.root, "已重新安排全部截止提醒", Snackbar.LENGTH_SHORT).show()
+            }
+        }
         binding.notificationSoundButton.setOnClickListener {
             startActivity(
                 Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
@@ -53,9 +74,65 @@ class SettingsActivity : AppCompatActivity() {
                     .putExtra(Settings.EXTRA_CHANNEL_ID, ReminderScheduler.CHANNEL_ID)
             )
         }
+        binding.testNotificationButton.setOnClickListener { sendTestNotification() }
         binding.batteryButton.setOnClickListener {
             runCatching { startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)) }
         }
+        refreshExactAlarmState()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (::binding.isInitialized) {
+            refreshExactAlarmState()
+            ReminderScheduler.rescheduleAll(this)
+        }
+    }
+
+    private fun refreshExactAlarmState() {
+        val granted = ReminderScheduler.canScheduleExact(this)
+        binding.exactAlarmStatus.text = if (granted) {
+            "精准提醒已开启，截止通知可按设定时间触发"
+        } else {
+            "未开启精准提醒，系统可能延迟截止通知"
+        }
+        binding.exactAlarmButton.text = if (granted) "重新安排全部提醒" else "开启精准提醒"
+    }
+
+    private fun sendTestNotification() {
+        val manager = NotificationManagerCompat.from(this)
+        if (!manager.areNotificationsEnabled()) {
+            Snackbar.make(binding.root, "系统通知未允许，请先开启应用通知权限", Snackbar.LENGTH_LONG).show()
+            startActivity(
+                Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                    .putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
+            )
+            return
+        }
+        val notification = NotificationCompat.Builder(this, ReminderScheduler.CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle("截止提醒测试")
+            .setContentText("如果看到这条通知，说明系统通知渠道可用；定时触发还依赖精准提醒权限。")
+            .setStyle(
+                NotificationCompat.BigTextStyle().bigText(
+                    "如果看到这条通知，说明系统通知渠道可用；定时触发还依赖精准提醒权限。"
+                )
+            )
+            .setCategory(NotificationCompat.CATEGORY_REMINDER)
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setDefaults(NotificationCompat.DEFAULT_SOUND or NotificationCompat.DEFAULT_VIBRATE)
+            .setSound(RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION))
+            .setAutoCancel(true)
+            .build()
+        val delivered = runCatching {
+            manager.notify(TEST_NOTIFICATION_ID, notification)
+            true
+        }.getOrDefault(false)
+        Snackbar.make(
+            binding.root,
+            if (delivered) "已提交测试通知；未看到时请检查通知声音与系统设置" else "测试通知发送失败，请检查系统权限",
+            Snackbar.LENGTH_LONG
+        ).show()
     }
 
     private fun checkForUpdate() {
@@ -76,5 +153,9 @@ class SettingsActivity : AppCompatActivity() {
                 binding.updateButton.isEnabled = true
             }
         }
+    }
+
+    companion object {
+        private const val TEST_NOTIFICATION_ID = 2147483000
     }
 }

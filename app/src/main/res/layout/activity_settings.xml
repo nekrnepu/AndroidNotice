@@ -51,6 +51,21 @@
                         android:layout_marginTop="12dp"
                         android:checked="true"
                         android:text="启用截止通知" />
+                    <TextView
+                        android:id="@+id/exact_alarm_status"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="10dp"
+                        android:text="正在检查精准提醒权限"
+                        android:textColor="@color/text_secondary"
+                        android:textSize="13sp" />
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/exact_alarm_button"
+                        style="@style/Widget.Material3.Button.OutlinedButton"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:text="开启精准提醒" />
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/notification_sound_button"
                         style="@style/Widget.Material3.Button.OutlinedButton"
@@ -58,6 +73,13 @@
                         android:layout_height="wrap_content"
                         android:layout_marginTop="4dp"
                         android:text="通知声音与系统设置" />
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/test_notification_button"
+                        style="@style/Widget.Material3.Button.OutlinedButton"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:text="发送测试通知" />
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
 

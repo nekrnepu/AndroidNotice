@@ -5,6 +5,7 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import com.studydue.notice.data.TaskItem
 import com.studydue.notice.data.TaskStore
 
@@ -24,6 +25,9 @@ object ReminderScheduler {
         }
     }
 
+    fun canScheduleExact(context: Context): Boolean =
+        Build.VERSION.SDK_INT < 31 || context.getSystemService(AlarmManager::class.java).canScheduleExactAlarms()
+
     fun schedule(context: Context, task: TaskItem) {
         if (!TaskStore(context).notificationsEnabled) return
         val deadline = task.deadline ?: return
@@ -34,7 +38,15 @@ object ReminderScheduler {
             if (trigger <= now + 5_000) return@forEach
             val pending = pendingIntent(context, task, offset, PendingIntent.FLAG_UPDATE_CURRENT)
                 ?: return@forEach
-            alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, trigger, pending)
+            if (canScheduleExact(context)) {
+                try {
+                    alarms.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, trigger, pending)
+                } catch (_: SecurityException) {
+                    alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, trigger, pending)
+                }
+            } else {
+                alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, trigger, pending)
+            }
         }
     }
 

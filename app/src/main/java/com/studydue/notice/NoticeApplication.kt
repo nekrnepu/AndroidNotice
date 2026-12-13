@@ -31,6 +31,7 @@ class NoticeApplication : Application() {
                 NotificationManager.IMPORTANCE_DEFAULT
             ).apply { description = "发现新版本和更新下载完成时提醒" }
         )
+        ReminderScheduler.rescheduleAll(this)
         SyncScheduler.schedule(this)
         UpdateScheduler.schedule(this)
     }

@@ -23,10 +23,6 @@ object AddTaskDialog {
         val calendar = Calendar.getInstance().apply {
             if (existing?.deadline != null) {
                 timeInMillis = existing.deadline
-            } else {
-                add(Calendar.DAY_OF_YEAR, 1)
-                set(Calendar.HOUR_OF_DAY, 18)
-                set(Calendar.MINUTE, 0)
             }
             set(Calendar.SECOND, 0)
             set(Calendar.MILLISECOND, 0)
