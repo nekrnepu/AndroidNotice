@@ -38,6 +38,7 @@ class UpdateActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         binding = ActivityUpdateBinding.inflate(layoutInflater)
         setContentView(binding.root)
+        SystemBarInsets.apply(binding.root)
         store = UpdateStore(this)
         update = store.pendingUpdate
         setSupportActionBar(binding.toolbar)

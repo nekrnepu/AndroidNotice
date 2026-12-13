@@ -9,7 +9,8 @@ import com.studydue.notice.data.TaskItem
 import com.studydue.notice.data.TaskStore
 
 object ReminderScheduler {
-    const val CHANNEL_ID = "deadline_reminders"
+    // A fresh channel restores audible defaults if the legacy channel was muted in system settings.
+    const val CHANNEL_ID = "deadline_reminders_sound_v2"
     const val EXTRA_TASK_ID = "task_id"
     const val EXTRA_OFFSET = "offset_minutes"
     private val offsets = longArrayOf(24 * 60, 2 * 60, 0)

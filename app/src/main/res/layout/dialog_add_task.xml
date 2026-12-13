@@ -10,6 +10,7 @@
         android:paddingTop="8dp"
         android:paddingBottom="8dp">
         <RadioGroup
+            android:id="@+id/kind_group"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="horizontal">

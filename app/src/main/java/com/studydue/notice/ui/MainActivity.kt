@@ -54,6 +54,7 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
+        SystemBarInsets.apply(binding.root)
         store = TaskStore(this)
         sessionStore = SessionStore(this)
         setSupportActionBar(binding.toolbar)
@@ -211,6 +212,9 @@ class MainActivity : AppCompatActivity() {
             .setTitle(task.title)
             .setMessage(message)
             .setPositiveButton("知道了", null)
+        if (task.kind == TaskKind.SCHEDULE && task.sourceKey == "manual") {
+            dialog.setNeutralButton("编辑") { _, _ -> AddTaskDialog.show(this, task) }
+        }
         if (task.sourceKey == "manual" || task.kind == TaskKind.MANUAL) {
             dialog.setNegativeButton("删除") { _, _ -> store.remove(task.id) }
         }

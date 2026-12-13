@@ -3,6 +3,7 @@ package com.studydue.notice
 import android.app.Application
 import android.app.NotificationChannel
 import android.app.NotificationManager
+import android.media.RingtoneManager
 import com.studydue.notice.notifications.ReminderScheduler
 import com.studydue.notice.update.UpdateNotifier
 import com.studydue.notice.work.SyncScheduler
@@ -15,9 +16,13 @@ class NoticeApplication : Application() {
         manager.createNotificationChannel(
             NotificationChannel(
                 ReminderScheduler.CHANNEL_ID,
-                "作业与考试截止",
+                "作业、考试与日程截止",
                 NotificationManager.IMPORTANCE_HIGH
-            ).apply { description = "在学习通作业、考试截止前提醒" }
+            ).apply {
+                description = "在学习通作业、考试和个人日程截止前进行有声提醒"
+                setSound(RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION), null)
+                enableVibration(true)
+            }
         )
         manager.createNotificationChannel(
             NotificationChannel(

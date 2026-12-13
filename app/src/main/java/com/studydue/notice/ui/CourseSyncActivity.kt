@@ -17,6 +17,7 @@ class CourseSyncActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         binding = ActivityCourseSyncBinding.inflate(layoutInflater)
         setContentView(binding.root)
+        SystemBarInsets.apply(binding.root)
         store = TaskStore(this)
         setSupportActionBar(binding.toolbar)
         supportActionBar?.setDisplayHomeAsUpEnabled(true)

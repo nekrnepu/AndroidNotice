@@ -41,7 +41,7 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="6dp"
-                        android:text="在截止前 24 小时、2 小时和截止时提醒；若添加时已过提醒点，只保留未来通知。"
+                        android:text="在截止前 24 小时、2 小时和截止时提醒；若添加时已过提醒点，只保留未来通知。声音与振动遵循手机铃声和勿扰设置。"
                         android:textColor="@color/text_secondary"
                         android:textSize="14sp" />
                     <com.google.android.material.switchmaterial.SwitchMaterial
@@ -51,6 +51,13 @@
                         android:layout_marginTop="12dp"
                         android:checked="true"
                         android:text="启用截止通知" />
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/notification_sound_button"
+                        style="@style/Widget.Material3.Button.OutlinedButton"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:text="通知声音与系统设置" />
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
 
@@ -76,7 +83,7 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="6dp"
-                        android:text="仅在联网时执行，采用顺序请求降低访问频率。系统可能根据省电策略延后同步。"
+                        android:text="仅在联网时执行，采用 900 ms 请求间隔和双课程低频并行。系统可能根据省电策略延后同步。"
                         android:textColor="@color/text_secondary"
                         android:textSize="14sp" />
                     <RadioGroup
