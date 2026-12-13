@@ -42,7 +42,13 @@ object ChaoxingParser {
         if (isVerificationUrl(url)) return true
         val visibleText = Jsoup.parse(html).body()?.text().orEmpty()
         if (visibleText.length > 1200) return false
-        return listOf("人机验证", "安全验证", "请完成验证", "拖动滑块").any(visibleText::contains)
+        return listOf(
+            "人机验证",
+            "安全验证",
+            "请完成验证",
+            "拖动滑块",
+            "操作异常，请输入图片中的验证码"
+        ).any(visibleText::contains)
     }
 
     fun parseFid(baseHtml: String): String? {

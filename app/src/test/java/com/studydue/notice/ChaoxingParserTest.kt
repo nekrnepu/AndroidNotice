@@ -32,6 +32,28 @@ class ChaoxingParserTest {
     }
 
     @Test
+    fun detectsReal9010VerificationHtml() {
+        val realPage = """
+            <!doctype html>
+            <html><head><title>提示页面</title></head><body>
+            <form action="/html/processVerify.ac">
+                <div class="yzmTips">
+                    <p>【9010】操作异常，请输入图片中的验证码</p>
+                    <input type="text" id="ucode" name="ucode" maxlength="4">
+                    <img id="ccc" src="/processVerifyPng.ac?t=1" width="104" height="44">
+                </div>
+            </form>
+            </body></html>
+        """.trimIndent()
+        assertTrue(
+            ChaoxingParser.isVerificationPage(
+                "https://mooc1.chaoxing.com/mooc2/work/list",
+                realPage
+            )
+        )
+    }
+
+    @Test
     fun parsesCoursesAndDeduplicatesClasses() {
         val link = "https://mooc1.chaoxing.com/visit/stucoursemiddle?courseid=123&clazzid=456&cpi=789"
         val html = """

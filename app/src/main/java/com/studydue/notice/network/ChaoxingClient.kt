@@ -19,9 +19,14 @@ class AuthException(message: String = "登录态已失效，请重新登录学�
 class RateLimitException(
     message: String = "学习通暂时限制了访问，请稍后重试"
 ) : SyncException(message)
-class VerificationRequiredException : SyncException("部分页面要求人机验证；已保留其他可读取的内容")
+class VerificationRequiredException : SyncException(
+    "学习通要求人机验证，请在官方页面完成验证后再同步"
+)
 
-class ChaoxingClient(private val sessionStore: SessionStore) {
+class ChaoxingClient(
+    private val sessionStore: SessionStore,
+    private val circuitBreaker: SyncCircuitBreaker = SyncCircuitBreaker()
+) {
     private val requestPermits = Semaphore(MAX_PARALLEL_REQUESTS)
     private val paceLock = Any()
     private var nextRequestAt = 0L
@@ -89,9 +94,13 @@ class ChaoxingClient(private val sessionStore: SessionStore) {
     fun fetchExams(): List<ParsedExam> = ChaoxingParser.parseExams(get(URL_EXAMLIST))
 
     private fun get(url: String, params: Map<String, String> = emptyMap()): String {
+        circuitBreaker.checkNotStopped()
         requestPermits.acquire()
         return try {
+            circuitBreaker.checkNotStopped()
             paceRequest()
+            // A waiting request must not start after another response tripped the guard.
+            circuitBreaker.checkNotStopped()
             val httpUrl = url.toHttpUrl().newBuilder().apply {
                 params.forEach { (key, value) -> addQueryParameter(key, value) }
             }.build()
@@ -111,6 +120,9 @@ class ChaoxingClient(private val sessionStore: SessionStore) {
                 }
                 body
             }
+        } catch (error: SyncException) {
+            circuitBreaker.trip(error)
+            throw error
         } finally {
             requestPermits.release()
         }
@@ -134,8 +146,9 @@ class ChaoxingClient(private val sessionStore: SessionStore) {
         private const val URL_EXAMLIST = "https://mooc1-api.chaoxing.com/exam-ans/exam/test/examcode/examlist"
         private const val USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) " +
             "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/118.0.0.0 Safari/537.36"
-        private const val MAX_PARALLEL_REQUESTS = 2
-        private const val REQUEST_GAP_MS = 120L
+        private const val MAX_PARALLEL_REQUESTS = 1
+        /* Conservative engineering choice, not an official Chaoxing rate limit. */
+        private const val REQUEST_GAP_MS = 900L
 
         /* newBuilder() keeps this connection pool while using the current encrypted session. */
         private val sharedHttp = OkHttpClient.Builder()

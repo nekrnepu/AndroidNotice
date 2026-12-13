@@ -8,70 +8,62 @@ import com.studydue.notice.data.TaskItem
 import com.studydue.notice.data.TaskKind
 import com.studydue.notice.data.TaskStore
 import com.studydue.notice.data.stableTaskId
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
-import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.sync.Semaphore
-import kotlinx.coroutines.sync.withPermit
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneId
-import java.util.concurrent.atomic.AtomicInteger
 
 class SyncRepository(context: Context) {
     private val appContext = context.applicationContext
-    private val client = ChaoxingClient(SessionStore(appContext))
+    private val circuitBreaker = SyncCircuitBreaker()
+    private val client = ChaoxingClient(SessionStore(appContext), circuitBreaker)
     private val store = TaskStore(appContext)
 
     fun sync(onProgress: (String) -> Unit = {}): SyncResult = synchronized(lock) {
-        runBlocking {
-            val allCourses = client.fetchCourses()
-            if (allCourses.isEmpty()) throw SyncException("未读取到课程；请确认当前账号有“我学的课”")
-            val excluded = store.excludedCourseKeys
-            val courses = allCourses.filterNot { it.sourceKey in excluded }
-            val skipped = allCourses.size - courses.size
-            onProgress(
-                "已读取 ${allCourses.size} 门课程" +
-                    (if (skipped > 0) "，跳过 $skipped 门" else "") +
-                    "，正在获取作业与考试…"
-            )
-            val today = LocalDate.now(CHINA_ZONE)
+        val allCourses = client.fetchCourses()
+        if (allCourses.isEmpty()) throw SyncException("未读取到课程；请确认当前账号有“我学的课”")
+        val excluded = store.excludedCourseKeys
+        val courses = allCourses.filterNot { it.sourceKey in excluded }
+        val skipped = allCourses.size - courses.size
+        onProgress(
+            "已读取 ${allCourses.size} 门课程" +
+                (if (skipped > 0) "，跳过 $skipped 门" else "") +
+                "，正在安全获取作业与考试…"
+        )
+        val today = LocalDate.now(CHINA_ZONE)
+        val detailCache = mutableMapOf<String, ParsedWorkDetail>()
+        val tasks = mutableListOf<TaskItem>()
+        val successfulSources = mutableSetOf<String>()
+        val failures = mutableListOf<String>()
 
-            coroutineScope {
-                val examDeferred = async(Dispatchers.IO) { loadExams() }
-                val coursePermits = Semaphore(MAX_COURSE_WORKERS)
-                val completedCourses = AtomicInteger(0)
-                val courseResults = courses.map { course ->
-                    async(Dispatchers.IO) {
-                        coursePermits.withPermit { loadCourse(course, today) }.also {
-                            val completed = completedCourses.incrementAndGet()
-                            onProgress("已完成 $completed/${courses.size} 门课程，正在整理截止事项…")
-                        }
-                    }
-                }.awaitAll()
-                val examResult = examDeferred.await()
+        val examResult = loadExams()
+        tasks += examResult.tasks
+        examResult.failure?.let(failures::add)
 
-                val tasks = mutableListOf<TaskItem>()
-                val successfulSources = mutableSetOf<String>()
-                val failures = mutableListOf<String>()
-                tasks += examResult.tasks
-                examResult.failure?.let(failures::add)
-                courseResults.forEach { result ->
-                    tasks += result.tasks
-                    if (result.succeeded) successfulSources += result.course.sourceKey
-                    result.failure?.let(failures::add)
-                }
-                SyncResult(
-                    tasks = tasks,
-                    successfulSources = successfulSources,
-                    examsSucceeded = examResult.succeeded,
-                    failures = failures.distinct(),
-                    availableCourses = allCourses
-                )
-            }
+        courses.forEachIndexed { index, course ->
+            if (circuitBreaker.isStopped) return@forEachIndexed
+            val result = loadCourse(course, today, detailCache)
+            tasks += result.tasks
+            if (result.succeeded) successfulSources += result.course.sourceKey
+            result.failure?.let(failures::add)
+            onProgress("已完成 ${index + 1}/${courses.size} 门课程，正在整理截止事项…")
         }
+
+        if (circuitBreaker.isStopped) {
+            failures += if (circuitBreaker.isVerificationRequired) {
+                VERIFICATION_WARNING
+            } else {
+                RATE_LIMIT_WARNING
+            }
+            onProgress("学习通要求暂停访问，已保留成功读取的内容")
+        }
+
+        SyncResult(
+            tasks = tasks,
+            successfulSources = successfulSources,
+            examsSucceeded = examResult.succeeded,
+            failures = failures.distinct(),
+            availableCourses = allCourses
+        )
     }
 
     private fun loadExams(): ExamOutcome = try {
@@ -91,28 +83,38 @@ class SyncRepository(context: Context) {
         }
         ExamOutcome(tasks = tasks, succeeded = true)
     } catch (error: Exception) {
-        if (error is AuthException || error is RateLimitException) throw error
-        ExamOutcome(succeeded = false, failure = failureMessage(error, "考试"))
+        if (error is AuthException) throw error
+        circuitBreaker.tripIfNeeded(error)
+        ExamOutcome(
+            succeeded = false,
+            failure = if (circuitBreaker.isStopped) null else failureMessage(error, "考试")
+        )
     }
 
-    private fun loadCourse(course: Course, today: LocalDate): CourseOutcome = try {
+    private fun loadCourse(
+        course: Course,
+        today: LocalDate,
+        detailCache: MutableMap<String, ParsedWorkDetail>
+    ): CourseOutcome = try {
         val tasks = mutableListOf<TaskItem>()
         var detailWarning = false
-        var verificationWarning = false
         client.fetchHomework(course).forEach { entry ->
             if (!ChaoxingParser.isPending(entry.status)) return@forEach
             var deadline: LocalDateTime? = null
             var title = entry.title
             if (entry.url.startsWith("http")) {
                 try {
-                    val detail = client.fetchWorkDetail(entry.url)
+                    val detail = detailCache[entry.url] ?: client.fetchWorkDetail(entry.url).also {
+                        detailCache[entry.url] = it
+                    }
                     title = detail.title?.takeIf { it.isNotBlank() } ?: title
                     deadline = detail.deadlineText?.let { ChaoxingParser.nearestDateTime(it, today) }
                     if (deadline == null) detailWarning = true
                 } catch (error: Exception) {
-                    if (error is AuthException || error is RateLimitException) throw error
-                    if (error is VerificationRequiredException) verificationWarning = true
-                    else detailWarning = true
+                    if (error is AuthException || error is VerificationRequiredException ||
+                        error is RateLimitException
+                    ) throw error
+                    detailWarning = true
                 }
             }
             tasks += TaskItem(
@@ -130,24 +132,24 @@ class SyncRepository(context: Context) {
             course = course,
             tasks = tasks,
             succeeded = true,
-            failure = when {
-                verificationWarning -> VERIFICATION_WARNING
-                detailWarning -> "《${course.name}》部分截止日期未识别"
-                else -> null
-            }
+            failure = if (detailWarning) "《${course.name}》部分截止日期未识别" else null
         )
     } catch (error: Exception) {
-        if (error is AuthException || error is RateLimitException) throw error
+        if (error is AuthException) throw error
+        circuitBreaker.tripIfNeeded(error)
         CourseOutcome(
             course = course,
             succeeded = false,
-            failure = failureMessage(error, "《${course.name}》")
+            failure = if (circuitBreaker.isStopped) null else failureMessage(error, "《${course.name}》")
         )
     }
 
+    private fun SyncCircuitBreaker.tripIfNeeded(error: Exception) {
+        if (error is SyncException) trip(error)
+    }
+
     private fun failureMessage(error: Exception, scope: String): String =
-        if (error is VerificationRequiredException) VERIFICATION_WARNING
-        else "$scope：${error.readableMessage()}"
+        "$scope：${error.readableMessage()}"
 
     private fun LocalDateTime.toEpochMillis(): Long = atZone(CHINA_ZONE).toInstant().toEpochMilli()
 
@@ -170,7 +172,11 @@ class SyncRepository(context: Context) {
     companion object {
         private val lock = Any()
         private val CHINA_ZONE: ZoneId = ZoneId.of("Asia/Shanghai")
-        private const val MAX_COURSE_WORKERS = 2
-        private const val VERIFICATION_WARNING = "部分页面要求人机验证；其他可读取内容已正常同步"
+        private const val VERIFICATION_WARNING =
+            "学习通要求人机验证，已停止本次同步；成功读取的内容及未更新课程的原有待办均已保留。" +
+                "请在学习通官方页面完成验证后再同步。"
+        private const val RATE_LIMIT_WARNING =
+            "学习通暂时限制了访问，已停止本次同步；成功读取的内容及未更新课程的原有待办均已保留。" +
+                "请稍后再同步，避免连续重试。"
     }
 }
